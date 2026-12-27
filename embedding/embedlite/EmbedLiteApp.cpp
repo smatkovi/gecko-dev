@@ -659,14 +659,11 @@ void EmbedLiteApp::DestroySecurity(EmbedLiteSecurity* aSecurity) const
 void
 EmbedLiteApp::SetIsAccelerated(bool aIsAccelerated)
 {
-#if defined(GL_PROVIDER_EGL) || defined(GL_PROVIDER_GLX)
-  if (aIsAccelerated) {
-    mRenderType = RENDER_HW;
-  } else
-#endif
-  {
-    mRenderType = RENDER_SW;
-  }
+  // GL_PROVIDER_EGL / GL_PROVIDER_GLX are not defined anywhere in the tree
+  // any more, so a guard on them left this at RENDER_SW whatever the
+  // embedder asked for; RecvInitialized() then wrote
+  // layers.acceleration.disabled=true into the profile at every start.
+  mRenderType = aIsAccelerated ? RENDER_HW : RENDER_SW;
 }
 
 void
