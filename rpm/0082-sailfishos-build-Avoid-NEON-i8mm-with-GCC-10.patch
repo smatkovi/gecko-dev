@@ -1,0 +1,120 @@
+From: Sebastian Matkovich <sebastian.matkovich@gmail.com>
+Date: Wed, 31 Dec 2026 00:00:00 +0100
+Subject: [PATCH] sailfishos-build: Avoid NEON i8mm with GCC 10
+
+GCC 10.3.1 of the SailfishOS 5.0 toolchain accepts -march=...+i8mm for
+the compiler but does not forward it to the assembler, so usdot is
+rejected; it also does not define __ARM_FEATURE_MATMUL_INT8, which
+xsimd keys its i8mm architecture on. Pass the architecture to the
+assembler as well and take the i8mm paths out of libvpx and intgemm.
+---
+diff --git a/js/src/intgemm/moz.build b/js/src/intgemm/moz.build
+index f3eaf76772..c7b4d9e15e 100644
+--- a/js/src/intgemm/moz.build
++++ b/js/src/intgemm/moz.build
+@@ -63,11 +63,13 @@ if CONFIG["TARGET_CPU"] == "aarch64":
+         "NEON_FLAGS"
+     ]
+ 
+-    DEFINES["USE_NEON_I8MM"] = True
+-    SOURCES += ["/third_party/gemmology/kernels/GemmologyEngineNeon64I8mm.cpp"]
+-    SOURCES[
+-        "/third_party/gemmology/kernels/GemmologyEngineNeon64I8mm.cpp"
+-    ].flags += CONFIG["NEON_I8MM_FLAGS"]
++    # local: GCC 10.3.1 accepts -march=armv8.2-a+i8mm but does not define
++    # __ARM_FEATURE_MATMUL_INT8, which xsimd keys its i8mm arch on.
++    # DEFINES["USE_NEON_I8MM"] = True
++    # SOURCES += ["/third_party/gemmology/kernels/GemmologyEngineNeon64I8mm.cpp"]
++    # SOURCES[
++    #     "/third_party/gemmology/kernels/GemmologyEngineNeon64I8mm.cpp"
++    # ].flags += CONFIG["NEON_I8MM_FLAGS"]
+ 
+ SOURCES += [
+     "IntegerGemmIntrinsic.cpp",
+diff --git a/media/libvpx/config/linux/arm64/vpx_config.h b/media/libvpx/config/linux/arm64/vpx_config.h
+index c75879de4c..5c68d7b529 100644
+--- a/media/libvpx/config/linux/arm64/vpx_config.h
++++ b/media/libvpx/config/linux/arm64/vpx_config.h
+@@ -20,7 +20,7 @@
+ #define HAVE_NEON_ASM 0
+ #define HAVE_NEON 1
+ #define HAVE_NEON_DOTPROD 1
+-#define HAVE_NEON_I8MM 1
++#define HAVE_NEON_I8MM 0
+ #define HAVE_SVE 0
+ #define HAVE_SVE2 0
+ #define HAVE_MIPS32 0
+diff --git a/media/libvpx/config/linux/arm64/vpx_dsp_rtcd.h b/media/libvpx/config/linux/arm64/vpx_dsp_rtcd.h
+index 775ae4f984..b2a4f73350 100644
+--- a/media/libvpx/config/linux/arm64/vpx_dsp_rtcd.h
++++ b/media/libvpx/config/linux/arm64/vpx_dsp_rtcd.h
+@@ -1057,22 +1057,22 @@ static void setup_rtcd_internal(void)
+ 
+     vpx_convolve8 = vpx_convolve8_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8 = vpx_convolve8_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8 = vpx_convolve8_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_convolve8_avg = vpx_convolve8_avg_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8_avg = vpx_convolve8_avg_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8_avg = vpx_convolve8_avg_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_convolve8_avg_horiz = vpx_convolve8_avg_horiz_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8_avg_horiz = vpx_convolve8_avg_horiz_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8_avg_horiz = vpx_convolve8_avg_horiz_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_convolve8_avg_vert = vpx_convolve8_avg_vert_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8_avg_vert = vpx_convolve8_avg_vert_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8_avg_vert = vpx_convolve8_avg_vert_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_convolve8_horiz = vpx_convolve8_horiz_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8_horiz = vpx_convolve8_horiz_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8_horiz = vpx_convolve8_horiz_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_convolve8_vert = vpx_convolve8_vert_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_convolve8_vert = vpx_convolve8_vert_neon_dotprod;
+-    if (flags & HAS_NEON_I8MM) vpx_convolve8_vert = vpx_convolve8_vert_neon_i8mm;
++    /* local: GCC 10 cannot assemble usdot */
+     vpx_get16x16var = vpx_get16x16var_neon;
+     if (flags & HAS_NEON_DOTPROD) vpx_get16x16var = vpx_get16x16var_neon_dotprod;
+     vpx_get4x4sse_cs = vpx_get4x4sse_cs_neon;
+diff --git a/media/libvpx/moz.build b/media/libvpx/moz.build
+index 76685b5fcc..e497428198 100644
+--- a/media/libvpx/moz.build
++++ b/media/libvpx/moz.build
+@@ -137,13 +137,19 @@ for f in SOURCES:
+         if 'avx2.c' in f:
+             SOURCES[f].flags += ['-mavx2']
+         if 'neon_dotprod.c' in f:
+-            SOURCES[f].flags += ['-march=armv8.2-a+dotprod']
++            SOURCES[f].flags += ['-march=armv8.2-a+dotprod',
++                                 '-Wa,-march=armv8.2-a+dotprod']
+         if 'neon_i8mm.c' in f:
+-            SOURCES[f].flags += ['-march=armv8.2-a+dotprod+i8mm']
++            # local: GCC 10 does not forward +i8mm to the assembler, so
++            # usdot is rejected unless -Wa gets the same -march.
++            SOURCES[f].flags += ['-march=armv8.2-a+dotprod+i8mm',
++                                 '-Wa,-march=armv8.2-a+dotprod+i8mm']
+         if 'sve.c' in f:
+-            SOURCES[f].flags += ['-march=armv8.2-a+dotprod+i8mm+sve']
++            SOURCES[f].flags += ['-march=armv8.2-a+dotprod+i8mm+sve',
++                                 '-Wa,-march=armv8.2-a+dotprod+i8mm+sve']
+         if 'sve2.c' in f:
+-            SOURCES[f].flags += ['-march=armv9-a+sve2']
++            SOURCES[f].flags += ['-march=armv9-a+sve2',
++                                 '-Wa,-march=armv9-a+sve2']
+         if 'lsx.c' in f:
+             SOURCES[f].flags += ['-mlsx']
+ 
+diff --git a/media/libvpx/sources.mozbuild b/media/libvpx/sources.mozbuild
+index d7a02ce026..997ccb15ad 100644
+--- a/media/libvpx/sources.mozbuild
++++ b/media/libvpx/sources.mozbuild
+@@ -2121,7 +2121,7 @@ files = {
+     'libvpx/vpx_dsp/arm/variance_neon_dotprod.c',
+     'libvpx/vpx_dsp/arm/vpx_convolve8_neon.c',
+     'libvpx/vpx_dsp/arm/vpx_convolve8_neon_dotprod.c',
+-    'libvpx/vpx_dsp/arm/vpx_convolve8_neon_i8mm.c',
++    # local: GCC 10 cannot assemble usdot (ARMv8.2 I8MM)
+     'libvpx/vpx_dsp/arm/vpx_convolve_avg_neon.c',
+     'libvpx/vpx_dsp/arm/vpx_convolve_copy_neon.c',
+     'libvpx/vpx_dsp/arm/vpx_convolve_neon.c',

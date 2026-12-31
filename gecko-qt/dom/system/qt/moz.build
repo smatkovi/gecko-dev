@@ -23,7 +23,9 @@ if CONFIG['MOZ_ENABLE_QT5GEOPOSITION']:
         '/dom/geolocation',
     ]
 
-if CONFIG['MOZ_ENABLE_QT5FEEDBACK']:
+# local: nsIHapticFeedback was removed from Gecko, so QtHapticFeedback
+# cannot compile any more. The component was dead code regardless.
+if False and CONFIG['MOZ_ENABLE_QT5FEEDBACK']:
     SOURCES += [
         'QtHapticFeedback.cpp',
     ]

@@ -2,6 +2,7 @@ prefix=%prefix%
 sdkdir=%sdkdir%
 includedir=%includedir%
 idldir=%idldir%
+runtimedir=%runtimedir%
 
 Name: libxul-embedding
 Description: Static library for version-independent embedding of the Mozilla runtime

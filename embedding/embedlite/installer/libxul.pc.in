@@ -2,6 +2,7 @@ prefix=%prefix%
 sdkdir=%sdkdir%
 includedir=%includedir%
 idldir=%idldir%
+runtimedir=%runtimedir%
 
 Name: libxul
 Description: The Mozilla Runtime and Embedding Engine
