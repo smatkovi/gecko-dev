@@ -257,12 +257,24 @@ Summary: Misc files for xulrunner
 Tests and misc files for xulrunner.
 
 # Build output directory.
-%define BUILD_DIR "$PWD"/../obj-build-mer-qt-xr
+%define BUILD_DIR ${SFOS_OBJDIR}
 # EmbedLite config used to configure the engine.
 %define BASE_CONFIG "$PWD"/../embedding/embedlite/config/mozconfig.%{embedlite_config}
 
 %prep
 %autosetup -N -n %{name}-%{version}/gecko-dev
+
+# local: Objektverzeichnis pro Target. 5.0 und 5.2 wuerden sich sonst denselben
+# Baum teilen und gegenseitig die Objekte zerschiessen. Das Tooling
+# identifiziert das Target eindeutig - 5.0.0.62 benutzt das Tooling 5.0.0.43,
+# 5.2.0.15 sich selbst - und steht in der sb2-Sitzung.
+SFOS_TOOLS_ROOT=$(grep -rhoE "/srv/mer/toolings/[A-Za-z0-9.-]+" "$SBOX_SESSION_DIR"/exec_config.lua 2>/dev/null | sort -u | head -1)
+if [ ! -d "$SFOS_TOOLS_ROOT" ]; then
+  SFOS_TOOLS_ROOT=$(for t in /srv/mer/toolings/*/usr/bin/ccache; do [ -x "$t" ] && dirname "$(dirname "$(dirname "$t")")"; done | tail -1)
+fi
+SFOS_OBJDIR="$PWD"/../obj-build-mer-qt-xr-$(basename "${SFOS_TOOLS_ROOT:-unknown}")
+echo "Objektverzeichnis: $SFOS_OBJDIR"
+
 
 %ifarch %arm32
 %define SB2_TARGET armv7-unknown-linux-gnueabihf
@@ -341,14 +353,16 @@ echo "export RUSTUP=/bin/false" >> "%BUILD_DIR"/rpm-shared.env
 echo "export LIBCLANG_PATH=/usr/lib64" >> "%BUILD_DIR"/rpm-shared.env
 mkdir -p /home/mersdk/tmp
 echo "export TMPDIR=/home/mersdk/tmp" >> "%BUILD_DIR"/rpm-shared.env
-echo "export CCACHE=/srv/mer/toolings/SailfishOS-5.0.0.43/usr/bin/ccache" >> "%BUILD_DIR"/rpm-shared.env
+# local: ccache liegt im Tooling, nicht im Target. Welches Tooling zum Target
+# gehoert, steht in der sb2-Sitzung (5.0.0.62 nutzt 5.0.0.43, 5.2.0.15 sich
+# selbst) - fest verdrahtet waere es beim Wechsel des Targets falsch.
+echo "export CCACHE=$SFOS_TOOLS_ROOT/usr/bin/ccache" >> "%BUILD_DIR"/rpm-shared.env
 echo "export CCACHE_DIR=/home/mersdk/.ccache" >> "%BUILD_DIR"/rpm-shared.env
 # local: configure schreibt bei jedem Lauf hunderte generierte Header neu
 # (mozilla-config.h, StaticPrefList_*.h, IPDL/xpidl). Sie sind inhaltlich
 # gleich, haben aber frische mtimes - ccache verweigert dann den Direct-Hit
 # und faellt in den Preprocessed-Modus, wo kaum etwas trifft.
 echo "export CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime" >> "%BUILD_DIR"/rpm-shared.env
-AAAPLACEHOLDER
 echo "export CC=gcc" >> "%BUILD_DIR"/rpm-shared.env
 echo "export CXX=g++" >> "%BUILD_DIR"/rpm-shared.env
 echo "export AR=\"gcc-ar\"" >> "%BUILD_DIR"/rpm-shared.env
@@ -380,6 +394,17 @@ echo "export MOZ_BUILD_DATE=20260822000000" >> "%BUILD_DIR"/rpm-shared.env
 #done
 
 %build
+# local: Objektverzeichnis pro Target. 5.0 und 5.2 wuerden sich sonst denselben
+# Baum teilen und gegenseitig die Objekte zerschiessen. Das Tooling
+# identifiziert das Target eindeutig - 5.0.0.62 benutzt das Tooling 5.0.0.43,
+# 5.2.0.15 sich selbst - und steht in der sb2-Sitzung.
+SFOS_TOOLS_ROOT=$(grep -rhoE "/srv/mer/toolings/[A-Za-z0-9.-]+" "$SBOX_SESSION_DIR"/exec_config.lua 2>/dev/null | sort -u | head -1)
+if [ ! -d "$SFOS_TOOLS_ROOT" ]; then
+  SFOS_TOOLS_ROOT=$(for t in /srv/mer/toolings/*/usr/bin/ccache; do [ -x "$t" ] && dirname "$(dirname "$(dirname "$t")")"; done | tail -1)
+fi
+SFOS_OBJDIR="$PWD"/../obj-build-mer-qt-xr-$(basename "${SFOS_TOOLS_ROOT:-unknown}")
+echo "Objektverzeichnis: $SFOS_OBJDIR"
+
 
 # Move the .git directory out of the way as cargo gets confused and thinks it
 # needs to update our submodule.
@@ -579,6 +604,17 @@ export MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=system
 %endif
 
 %install
+# local: Objektverzeichnis pro Target. 5.0 und 5.2 wuerden sich sonst denselben
+# Baum teilen und gegenseitig die Objekte zerschiessen. Das Tooling
+# identifiziert das Target eindeutig - 5.0.0.62 benutzt das Tooling 5.0.0.43,
+# 5.2.0.15 sich selbst - und steht in der sb2-Sitzung.
+SFOS_TOOLS_ROOT=$(grep -rhoE "/srv/mer/toolings/[A-Za-z0-9.-]+" "$SBOX_SESSION_DIR"/exec_config.lua 2>/dev/null | sort -u | head -1)
+if [ ! -d "$SFOS_TOOLS_ROOT" ]; then
+  SFOS_TOOLS_ROOT=$(for t in /srv/mer/toolings/*/usr/bin/ccache; do [ -x "$t" ] && dirname "$(dirname "$(dirname "$t")")"; done | tail -1)
+fi
+SFOS_OBJDIR="$PWD"/../obj-build-mer-qt-xr-$(basename "${SFOS_TOOLS_ROOT:-unknown}")
+echo "Objektverzeichnis: $SFOS_OBJDIR"
+
 source "%BUILD_DIR"/rpm-shared.env
 %ifarch %arm32
 export SB2_RUST_TARGET_TRIPLE=armv7-unknown-linux-gnueabihf
