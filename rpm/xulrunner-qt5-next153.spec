@@ -357,6 +357,16 @@ echo "export TMPDIR=/home/mersdk/tmp" >> "%BUILD_DIR"/rpm-shared.env
 # gehoert, steht in der sb2-Sitzung (5.0.0.62 nutzt 5.0.0.43, 5.2.0.15 sich
 # selbst) - fest verdrahtet waere es beim Wechsel des Targets falsch.
 echo "export CCACHE=$SFOS_TOOLS_ROOT/usr/bin/ccache" >> "%BUILD_DIR"/rpm-shared.env
+# local: Der rustc-Wrapper startet rustc unter einem 64-bit-qemu und braucht
+# dafuer das Sysroot des Targets. Fest verdrahtet war es das von 5.0; ein
+# Proc-Macro, das gegen das neuere glibc von 5.2 gelinkt ist, laesst sich damit
+# nicht laden, und rustc meldet das irrefuehrend als "can't find crate".
+SFOS_TARGET_ROOT=$(grep -rhoE "/srv/mer/targets/[A-Za-z0-9._-]+" "$SBOX_SESSION_DIR"/*.lua "$SBOX_SESSION_DIR"/sb2.config 2>/dev/null | sort -u | head -1)
+if [ -d "$SFOS_TARGET_ROOT.default" ]; then
+  SFOS_TARGET_ROOT="$SFOS_TARGET_ROOT.default"
+fi
+echo "export SFOS_QEMU_SYSROOT=$SFOS_TARGET_ROOT" >> "%BUILD_DIR"/rpm-shared.env
+echo "Sysroot fuer den rustc-Wrapper: $SFOS_TARGET_ROOT"
 echo "export CCACHE_DIR=/home/mersdk/.ccache" >> "%BUILD_DIR"/rpm-shared.env
 # local: configure schreibt bei jedem Lauf hunderte generierte Header neu
 # (mozilla-config.h, StaticPrefList_*.h, IPDL/xpidl). Sie sind inhaltlich
